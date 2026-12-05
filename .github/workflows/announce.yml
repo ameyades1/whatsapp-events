@@ -51,6 +51,9 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           DIGEST_DATE: ${{ inputs.digest_date }}
           TEST_SEND: ${{ inputs.test_send && '1' || '' }}
+          # Which cron fired: GitHub often starts scheduled runs hours late (even the
+          # next day), so digest.py uses this instead of the day the run starts on.
+          SCHEDULED_CRON: ${{ github.event.schedule }}
         run: python digest.py
 
       # Committing the log prevents duplicates and keeps the schedule alive

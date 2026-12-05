@@ -161,6 +161,19 @@ def compose(kind, events, d, mentioned=None):
     return {"caption": text, "included": main[:n], "total": len(main)}
 
 
+# cron in announce.yml -> post kind; keep in sync with the workflow
+CRON_KIND = {"13 4 * * 0": "weekly", "47 13 * * 4": "teaching", "47 13 * * 2": "course"}
+
+
+def scheduled_day(today):
+    """For a scheduled run that GitHub started late, the (kind, date) it was meant for."""
+    kind = CRON_KIND.get(os.environ.get("SCHEDULED_CRON", "").strip())
+    if not kind:
+        return None, today
+    wd = next(k for k, v in SEND_DAYS.items() if v == kind)
+    return kind, today - timedelta((today.weekday() - wd) % 7)
+
+
 def kind_for(d):
     return os.environ.get("DIGEST_KIND") or SEND_DAYS.get(d.weekday())
 
@@ -208,7 +221,13 @@ def main():
     if (dry or test) and os.environ.get("DIGEST_DATE"):
         today = datetime.strptime(os.environ["DIGEST_DATE"], "%Y-%m-%d").date()
         print(f"Previewing as if today were {today:%a %d %b %Y}")
-    kind = kind_for(today)
+    sched_kind, sched_day = scheduled_day(today)
+    if sched_kind and not os.environ.get("DIGEST_KIND"):
+        if sched_day != today:
+            print(f"Run started late: sending the {sched_kind} post for {sched_day:%a %d %b}.")
+        kind, today = sched_kind, sched_day
+    else:
+        kind = kind_for(today)
     if not kind:
         print(f"{today:%A} is not a send day ({', '.join(f'{a.WEEKDAYS[k].title()}={v}' for k, v in SEND_DAYS.items())}).")
         return
